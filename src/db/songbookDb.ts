@@ -22,7 +22,7 @@ export const songbookDb = {
       ...stale.map(song => remove('songs', song.id)),
     ]);
     const added = [...managed.values()].filter(song => !starterIds.has(song.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const songs = [...starterSongs.map(song => managed.get(song.id) ?? song), ...added];
+    const songs = [...starterSongs.filter(song => !managed.get(song.id)?.isRemoved).map(song => managed.get(song.id) ?? song), ...added];
     const validIds = new Set(songs.map(song => song.id));
     const stored = await this.getPreferences();
     const storedTheme = (stored as Partial<Preferences>).theme;
@@ -35,10 +35,10 @@ export const songbookDb = {
   saveSong: (value: Song) => put('songs', value),
   deleteSong: (id: string) => remove('songs', id),
   /** Make the saved copy match the given list exactly (used after syncing with the shared library). */
-  async syncSongs(songs: Song[]) {
+  async syncSongs(songs: Song[], removedBuiltIns: Song[] = []) {
     const cached = await all<Song>('songs');
-    const keep = new Set(songs.map(song => song.id));
-    await Promise.all([...songs.map(song => put('songs', song)), ...cached.filter(song => !keep.has(song.id)).map(song => remove('songs', song.id))]);
+    const keep = new Set([...songs, ...removedBuiltIns].map(song => song.id));
+    await Promise.all([...songs.map(song => put('songs', song)), ...removedBuiltIns.map(song => put('songs', song)), ...cached.filter(song => !keep.has(song.id)).map(song => remove('songs', song.id))]);
   },
   saveSetlist: (value: Setlist) => put('setlists', value),
   deleteSetlist: (id: string) => remove('setlists', id),

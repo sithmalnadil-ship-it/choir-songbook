@@ -18,6 +18,8 @@ export type Song = {
   isPublished: boolean;
   /** true for songs that were added or changed by the choir (as opposed to the built-in starter songs) */
   isCustom?: boolean;
+  /** marks a built-in song that was deleted (kept only so it does not come back on reload) */
+  isRemoved?: boolean;
   createdAt: string;
   updatedAt: string;
 };

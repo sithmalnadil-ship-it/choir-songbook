@@ -38,25 +38,42 @@ export const checkPasscode = (passcode: string) => request<boolean>('rpc/check_p
 export const saveCloudSong = (passcode: string, song: Song) => request<null>('rpc/save_song', { method: 'POST', body: JSON.stringify({ p_passcode: passcode, p_id: song.id, p_data: song }) });
 export const deleteCloudSong = (passcode: string, id: string) => request<null>('rpc/delete_song', { method: 'POST', body: JSON.stringify({ p_passcode: passcode, p_id: id }) });
 
+export const restoreCloudSong = (passcode: string, id: string) => request<null>('rpc/save_song', { method: 'POST', body: JSON.stringify({ p_passcode: passcode, p_id: id, p_data: { id, restoreOriginal: true } }) });
+
 /**
  * Combine the built-in songs, this device's saved songs, and the shared library.
  * - a shared version of a song wins
- * - a "deleted" shared row means: go back to the built-in version (or hide the song)
+ * - a shared "deleted" row removes the song for everybody
+ * - a shared "restoreOriginal" row means: use the built-in wording again
  * - songs that exist only on this device are kept, never silently dropped
+ * - a built-in song missing from this device's list was deleted here, so it stays deleted
  */
-export function mergeCloud(starter: Song[], local: Song[], rows: CloudRow[]): { songs: Song[]; cloudIds: Set<string> } {
+export function mergeCloud(starter: Song[], local: Song[], rows: CloudRow[]): { songs: Song[]; cloudIds: Set<string>; removedStarterIds: string[] } {
   const live = new Map<string, Song>();
   const gone = new Set<string>();
+  const restored = new Set<string>();
   for (const row of rows) {
-    if (row.deleted) { gone.add(row.id); live.delete(row.id); }
-    else { live.set(row.id, { ...row.data, isCustom: true }); gone.delete(row.id); }
+    live.delete(row.id); gone.delete(row.id); restored.delete(row.id);
+    if (row.deleted) gone.add(row.id);
+    else if ((row.data as { restoreOriginal?: boolean } | null)?.restoreOriginal) restored.add(row.id);
+    else live.set(row.id, { ...row.data, isCustom: true });
   }
   const starterIds = new Set(starter.map(song => song.id));
-  const localManaged = new Map(local.filter(song => song.isCustom).map(song => [song.id, song] as const));
-  const songs = starter.map(song => live.get(song.id) ?? (gone.has(song.id) ? song : localManaged.get(song.id) ?? song));
+  const localById = new Map(local.map(song => [song.id, song] as const));
+  const songs: Song[] = [];
+  for (const song of starter) {
+    if (gone.has(song.id)) continue;
+    const shared = live.get(song.id);
+    if (shared) { songs.push(shared); continue; }
+    if (restored.has(song.id)) { songs.push(song); continue; }
+    const mine = localById.get(song.id);
+    if (!mine) continue;
+    songs.push(mine);
+  }
   const extras = new Map<string, Song>();
-  for (const [id, song] of localManaged) if (!starterIds.has(id) && !gone.has(id)) extras.set(id, song);
+  for (const [id, song] of localById) if (song.isCustom && !starterIds.has(id) && !gone.has(id)) extras.set(id, song);
   for (const [id, song] of live) if (!starterIds.has(id)) extras.set(id, song);
   songs.push(...[...extras.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-  return { songs, cloudIds: new Set(live.keys()) };
+  const present = new Set(songs.map(song => song.id));
+  return { songs, cloudIds: new Set(live.keys()), removedStarterIds: starter.filter(song => !present.has(song.id)).map(song => song.id) };
 }

@@ -18,13 +18,14 @@ type Props = {
   sharedOnCloud: boolean;
   onSave: (song: Song, passcode?: string) => Promise<void>;
   onDelete: (id: string, passcode?: string) => Promise<void>;
+  onRestore: (id: string, passcode?: string) => Promise<void>;
   onClose: () => void;
 };
 
 const newId = () => `custom-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`;
 const HEADINGS = ['INTRO', 'VERSE', 'CHORUS', 'BRIDGE', 'OUTRO'];
 
-export default function SongEditor({ song, keys, categories, existingCount, cloudEnabled, hasPasscode, isBundled, sharedOnCloud, onSave, onDelete, onClose }: Props) {
+export default function SongEditor({ song, keys, categories, existingCount, cloudEnabled, hasPasscode, isBundled, sharedOnCloud, onSave, onDelete, onRestore, onClose }: Props) {
   const [title, setTitle] = useState(song?.title ?? '');
   const [titleEnglish, setTitleEnglish] = useState(song?.titleEnglish ?? '');
   const [number, setNumber] = useState(song?.number ?? '');
@@ -33,14 +34,13 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
   const [originalKey, setOriginalKey] = useState(song?.originalKey ?? 'C');
   const [sheet, setSheet] = useState(() => (song ? songToChordSheet(song) : ''));
   const [code, setCode] = useState('');
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const sheetRef = useRef<HTMLTextAreaElement>(null);
 
   const needsCode = cloudEnabled && !hasPasscode;
-  const canRemove = Boolean(song) && (!isBundled || Boolean(song?.isCustom));
-  const removeLabel = isBundled ? 'Restore original' : 'Delete song';
+  const canRestore = isBundled && Boolean(song?.isCustom);
 
   // Stop the page behind the window from scrolling while it is open
   useEffect(() => {
@@ -95,14 +95,16 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
     }
   };
 
-  const remove = async () => {
+  const act = async (kind: 'delete' | 'restore') => {
     if (!song) return;
-    if (!confirmRemove) { setConfirmRemove(true); return; }
-    if (cloudEnabled && sharedOnCloud && needsCode && !code.trim()) { setError('Please enter the choir editor passcode first.'); setConfirmRemove(false); return; }
+    if (confirm !== kind) { setConfirm(kind); return; }
+    const needsServer = cloudEnabled && (kind === 'delete' ? isBundled || sharedOnCloud : sharedOnCloud);
+    if (needsServer && needsCode && !code.trim()) { setError('Please enter the choir editor passcode first.'); setConfirm(null); return; }
     setError('');
     setBusy(true);
-    try { await onDelete(song.id, needsCode && code.trim() ? code.trim() : undefined); }
-    catch (problem) { setError(problem instanceof Error ? problem.message : 'Something went wrong. Please try again.'); setBusy(false); setConfirmRemove(false); }
+    const entered = needsCode && code.trim() ? code.trim() : undefined;
+    try { if (kind === 'delete') await onDelete(song.id, entered); else await onRestore(song.id, entered); }
+    catch (problem) { setError(problem instanceof Error ? problem.message : 'Something went wrong. Please try again.'); setBusy(false); setConfirm(null); }
   };
 
   return (
@@ -185,10 +187,17 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
         {error && <div className="ed-error-bar"><p className="ed-error" role="alert">{error}</p></div>}
 
         <div className="ed-foot">
-          {canRemove ? (
-            <button className="destructive-button" onClick={() => void remove()} disabled={busy}>
-              {isBundled ? <RotateCcw size={16} /> : <Trash2 size={16} />} {confirmRemove ? (isBundled ? 'Tap again to restore' : 'Tap again to delete') : removeLabel}
-            </button>
+          {song ? (
+            <div className="ed-foot-left">
+              {canRestore && (
+                <button className="modal-cancel" onClick={() => void act('restore')} disabled={busy}>
+                  <RotateCcw size={16} /> {confirm === 'restore' ? 'Tap again to restore' : 'Restore original'}
+                </button>
+              )}
+              <button className="destructive-button" onClick={() => void act('delete')} disabled={busy}>
+                <Trash2 size={16} /> {confirm === 'delete' ? 'Tap again to delete' : 'Delete song'}
+              </button>
+            </div>
           ) : <span />}
           <div>
             <button className="modal-cancel" onClick={onClose}>Cancel</button>
