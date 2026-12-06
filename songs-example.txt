@@ -1,0 +1,36 @@
+# Choir Songbook: example song file
+# Lines starting with # are ignored. Put a line with === between songs.
+# At the top of each song write the details (only Title is required), then a blank line, then the song.
+# Put each chord line directly above the words it belongs to. Headings like VERSE 1 or CHORUS start a new part.
+
+Title: Amazing Grace
+Number: E-01
+Category: HYMNS
+Key: G
+Language: English
+
+VERSE 1
+G          C        G
+Amazing grace how sweet the sound
+Em         D
+That saved a wretch like me
+
+CHORUS
+C          G
+I once was lost but now am found
+D          G
+Was blind but now I see
+
+===
+
+Title: Second Example Song
+Number: E-02
+Category: PRAISE
+Key: Bb
+Draft: yes
+
+VERSE 1
+Bb         F
+Write your next song here
+Gm         Eb
+Just like the first one

@@ -34,6 +34,7 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
   const [originalKey, setOriginalKey] = useState(song?.originalKey ?? 'C');
   const [sheet, setSheet] = useState(() => (song ? songToChordSheet(song) : ''));
   const [code, setCode] = useState('');
+  const [published, setPublished] = useState(song?.isPublished !== false);
   const [confirm, setConfirm] = useState<'delete' | 'restore' | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
         category: (category.trim() || 'UNCATEGORIZED').toUpperCase(),
         originalKey,
         sections,
-        isPublished: true,
+        isPublished: published,
         isCustom: true,
         createdAt: song?.createdAt ?? now,
         updatedAt: now,
@@ -163,6 +164,11 @@ export default function SongEditor({ song, keys, categories, existingCount, clou
                 </select>
               </label>
             </div>
+            <label className="ed-switch">
+              <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
+              <span className="ed-switch-track" aria-hidden="true"><i /></span>
+              <span className="ed-switch-copy"><b>{published ? 'Visible to everyone' : 'Draft: only editors can see it'}</b><small>{published ? 'Choir members can find and read this song.' : 'Hidden from choir members until you turn this back on.'}</small></span>
+            </label>
           </div>
 
           <div className="ed-group">
